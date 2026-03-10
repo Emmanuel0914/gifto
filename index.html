@@ -849,39 +849,14 @@
       transition: transform 0.3s, opacity 0.3s;
     }
 
-    /* ── RESPONSIVE ── */
+    /* ── RESPONSIVE (CSS fallbacks — JS handles full layout) ── */
     @media (max-width: 1024px) {
-      .products-grid { grid-template-columns: repeat(2, 1fr); }
-      .categories-grid { grid-template-columns: 1fr 1fr; }
-      .cat-card:first-child { grid-row: span 1; }
-      .footer-grid { grid-template-columns: 1fr 1fr; gap: 32px; }
+      .footer-grid { gap: 32px; }
     }
     @media (max-width: 768px) {
-      header { padding: 0 20px; }
-      nav.nav-left, nav.nav-right { display: none; }
-      .menu-toggle { display: flex; }
-      .hero-content { padding: 40px 24px; }
-      .hero-scroll { display: none; }
-      .categories { padding: 0 20px 60px; }
-      .categories-grid { grid-template-columns: 1fr; gap: 12px; }
-      .products-section { padding: 0 20px 60px; }
-      .products-grid { grid-template-columns: repeat(2, 1fr); gap: 16px; }
-      .editorial { grid-template-columns: 1fr; margin: 0 20px 60px; }
-      .editorial-img { min-height: 300px; }
-      .editorial-content { padding: 48px 32px; }
-      .testimonials-grid { grid-template-columns: 1fr; }
-      .delivery-banner { grid-template-columns: 1fr; }
-      .delivery-items { justify-content: flex-start; flex-wrap: wrap; }
-      .footer-grid { grid-template-columns: 1fr; }
       footer { padding: 48px 20px 24px; }
       .newsletter { padding: 60px 20px; }
-      .newsletter-form { flex-direction: column; }
-      .newsletter-form button { padding: 14px; }
-      .section-header { padding: 60px 20px 36px; }
-      .footer-bottom { flex-direction: column; gap: 8px; text-align: center; }
-      .info-strip { grid-template-columns: 1fr; }
-      .info-strip-item { border-right: none; border-bottom: 1px solid var(--border); }
-      .info-strip-item:last-child { border-bottom: none; }
+      .editorial-content { padding: 40px 28px; }
     }
 
     /* ── FADE-IN ON SCROLL ── */
@@ -1273,36 +1248,616 @@
 </footer>
 
 <script>
-  // Sticky header shadow
-  const header = document.getElementById('header');
+/* ═══════════════════════════════════════════════
+   GIFTO BOUTIQUE — RESPONSIVE JAVASCRIPT ENGINE
+   ═══════════════════════════════════════════════ */
+
+  const $ = (sel, ctx = document) => ctx.querySelector(sel);
+  const $$ = (sel, ctx = document) => [...ctx.querySelectorAll(sel)];
+
+  /* ── 1. STICKY HEADER SHADOW ── */
+  const header = $('#header');
   window.addEventListener('scroll', () => {
     header.classList.toggle('scrolled', window.scrollY > 10);
-  });
+  }, { passive: true });
 
-  // Scroll fade-in
-  const observer = new IntersectionObserver((entries) => {
-    entries.forEach((entry, i) => {
-      if (entry.isIntersecting) {
-        setTimeout(() => entry.target.classList.add('visible'), i * 80);
-        observer.unobserve(entry.target);
+  /* ── 2. MOBILE MENU ── */
+  (function initMobileMenu() {
+    // Inject mobile nav overlay into DOM
+    const overlay = document.createElement('div');
+    overlay.id = 'mobile-nav';
+    overlay.innerHTML = `
+      <div class="mob-nav-inner">
+        <div class="mob-nav-header">
+          <span class="logo">Gifto <span>·</span> Boutique</span>
+          <button id="mob-close" aria-label="Close menu">
+            <svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.5">
+              <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+            </svg>
+          </button>
+        </div>
+        <nav class="mob-nav-links">
+          <a href="#" class="mob-link">Home</a>
+          <a href="#" class="mob-link">Shop
+            <span class="mob-sub-toggle">+</span>
+          </a>
+          <div class="mob-sub">
+            <a href="#">Dresses</a>
+            <a href="#">Two-Pieces</a>
+            <a href="#">Accessories</a>
+            <a href="#">Tops & Blouses</a>
+            <a href="#">Jumpsuits</a>
+          </div>
+          <a href="#" class="mob-link">New Arrivals</a>
+          <a href="#" class="mob-link">About</a>
+          <a href="#" class="mob-link">Contact</a>
+        </nav>
+        <div class="mob-nav-footer">
+          <a href="tel:08103549727" class="mob-cta">
+            <svg width="14" height="14" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.5"><path d="M22 16.92v3a2 2 0 01-2.18 2 19.79 19.79 0 01-8.63-3.07A19.5 19.5 0 013.07 9.81 19.79 19.79 0 01.07 1.22 2 2 0 012.03 0h3a2 2 0 012 1.72c.127.96.361 1.903.7 2.81a2 2 0 01-.45 2.11L6.09 7.91a16 16 0 006 6l1.27-1.27a2 2 0 012.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0122 16.92z"/></svg>
+            0810 354 9727
+          </a>
+          <p class="mob-address">Nwaniba Road, Uyo · Closes 6 PM daily</p>
+        </div>
+      </div>
+      <div class="mob-nav-backdrop"></div>
+    `;
+    document.body.appendChild(overlay);
+
+    const toggle = $('.menu-toggle');
+    const closeBtn = $('#mob-close');
+    const backdrop = overlay.querySelector('.mob-nav-backdrop');
+    const subToggle = overlay.querySelector('.mob-sub-toggle');
+    const subMenu = overlay.querySelector('.mob-sub');
+
+    function openMenu() {
+      overlay.classList.add('open');
+      document.body.style.overflow = 'hidden';
+      // stagger link animations
+      $$('.mob-link', overlay).forEach((el, i) => {
+        el.style.transitionDelay = `${0.05 + i * 0.06}s`;
+        el.classList.add('animate');
+      });
+    }
+
+    function closeMenu() {
+      overlay.classList.remove('open');
+      document.body.style.overflow = '';
+      $$('.mob-link', overlay).forEach(el => el.classList.remove('animate'));
+    }
+
+    toggle && toggle.addEventListener('click', openMenu);
+    closeBtn.addEventListener('click', closeMenu);
+    backdrop.addEventListener('click', closeMenu);
+
+    // Sub-menu accordion
+    subToggle && subToggle.addEventListener('click', (e) => {
+      e.preventDefault();
+      const open = subMenu.classList.toggle('open');
+      subToggle.textContent = open ? '−' : '+';
+    });
+  })();
+
+  /* ── 3. SCROLL FADE-IN (IntersectionObserver) ── */
+  (function initFadeIn() {
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach((entry, i) => {
+        if (entry.isIntersecting) {
+          setTimeout(() => entry.target.classList.add('visible'), i * 80);
+          io.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.08, rootMargin: '0px 0px -30px 0px' });
+
+    $$('.fade-in').forEach(el => io.observe(el));
+  })();
+
+  /* ── 4. TESTIMONIALS TOUCH SLIDER (mobile) ── */
+  (function initTestimonialSlider() {
+    const grid = $('.testimonials-grid');
+    if (!grid) return;
+
+    const cards = $$('.testimonial-card', grid);
+    if (cards.length < 2) return;
+
+    // Inject dot indicators
+    const dots = document.createElement('div');
+    dots.className = 'slider-dots';
+    cards.forEach((_, i) => {
+      const d = document.createElement('button');
+      d.className = 'slider-dot' + (i === 0 ? ' active' : '');
+      d.setAttribute('aria-label', `Testimonial ${i + 1}`);
+      dots.appendChild(d);
+    });
+    grid.after(dots);
+
+    let currentSlide = 0;
+    let startX = 0;
+    let isDragging = false;
+
+    function goTo(idx) {
+      currentSlide = (idx + cards.length) % cards.length;
+      if (window.innerWidth <= 768) {
+        grid.style.transform = `translateX(calc(-${currentSlide * 100}% - ${currentSlide * 16}px))`;
+      }
+      $$('.slider-dot', dots).forEach((d, i) => d.classList.toggle('active', i === currentSlide));
+    }
+
+    $$('.slider-dot', dots).forEach((d, i) => d.addEventListener('click', () => goTo(i)));
+
+    // Touch / drag support
+    grid.addEventListener('touchstart', e => { startX = e.touches[0].clientX; isDragging = true; }, { passive: true });
+    grid.addEventListener('touchend', e => {
+      if (!isDragging) return;
+      const diff = startX - e.changedTouches[0].clientX;
+      if (Math.abs(diff) > 40) goTo(currentSlide + (diff > 0 ? 1 : -1));
+      isDragging = false;
+    });
+
+    // Re-run on resize
+    window.addEventListener('resize', () => {
+      if (window.innerWidth > 768) {
+        grid.style.transform = '';
+        dots.style.display = 'none';
+      } else {
+        dots.style.display = 'flex';
+        goTo(currentSlide);
       }
     });
-  }, { threshold: 0.1, rootMargin: '0px 0px -40px 0px' });
 
-  document.querySelectorAll('.fade-in').forEach(el => observer.observe(el));
+    // Initial state
+    if (window.innerWidth > 768) dots.style.display = 'none';
+  })();
 
-  // Newsletter form
-  document.querySelector('.newsletter-form button').addEventListener('click', function() {
-    const input = document.querySelector('.newsletter-form input');
-    if (input.value.includes('@')) {
-      this.textContent = 'Subscribed ✓';
-      this.style.background = '#5a8a5a';
-      input.value = '';
-    } else {
-      input.style.borderBottom = '1px solid #c0392b';
-      input.focus();
+  /* ── 5. ANNOUNCEMENT BAR CAROUSEL ── */
+  (function initAnnouncementBar() {
+    const bar = $('.announcement-bar');
+    if (!bar) return;
+    const messages = [
+      'Free delivery within Uyo &nbsp;·&nbsp; Open until 6:00 PM daily &nbsp;·&nbsp; Call: 0810 354 9727',
+      'New arrivals just landed &nbsp;·&nbsp; Shop the latest collection now',
+      'Premium boutique fashion &nbsp;·&nbsp; Nwaniba Road, Uyo &nbsp;·&nbsp; ★★★★ 4.0 Rated'
+    ];
+    let idx = 0;
+    setInterval(() => {
+      bar.style.opacity = '0';
+      bar.style.transition = 'opacity 0.4s';
+      setTimeout(() => {
+        idx = (idx + 1) % messages.length;
+        bar.innerHTML = messages[idx];
+        bar.style.opacity = '1';
+      }, 400);
+    }, 4000);
+  })();
+
+  /* ── 6. PRODUCT CARD TOUCH — tap to show "Add to Cart" on mobile ── */
+  (function initProductTouch() {
+    $$('.product-card').forEach(card => {
+      card.addEventListener('click', function(e) {
+        if (window.innerWidth > 768) return; // hover handles desktop
+        const action = $('.product-actions', this);
+        if (!action) return;
+        const isVisible = this.classList.contains('touch-active');
+        $$('.product-card.touch-active').forEach(c => {
+          c.classList.remove('touch-active');
+          const a = $('.product-actions', c);
+          if (a) a.style.transform = 'translateY(100%)';
+        });
+        if (!isVisible) {
+          this.classList.add('touch-active');
+          action.style.transform = 'translateY(0)';
+        }
+      });
+    });
+  })();
+
+  /* ── 7. CATEGORIES HORIZONTAL SCROLL (mobile) ── */
+  (function initCategoryScroll() {
+    const grid = $('.categories-grid');
+    if (!grid) return;
+    let isDown = false, startX, scrollLeft;
+    grid.addEventListener('mousedown', e => { isDown = true; startX = e.pageX - grid.offsetLeft; scrollLeft = grid.scrollLeft; grid.style.cursor = 'grabbing'; });
+    grid.addEventListener('mouseleave', () => { isDown = false; grid.style.cursor = ''; });
+    grid.addEventListener('mouseup', () => { isDown = false; grid.style.cursor = ''; });
+    grid.addEventListener('mousemove', e => {
+      if (!isDown) return;
+      const x = e.pageX - grid.offsetLeft;
+      grid.scrollLeft = scrollLeft - (x - startX);
+    });
+  })();
+
+  /* ── 8. NEWSLETTER FORM ── */
+  (function initNewsletter() {
+    const btn = $('.newsletter-form button');
+    const input = $('.newsletter-form input');
+    if (!btn || !input) return;
+
+    btn.addEventListener('click', () => {
+      const email = input.value.trim();
+      if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        btn.textContent = '✓ Subscribed';
+        btn.style.background = '#5a8a5a';
+        input.value = '';
+        input.style.borderBottom = '';
+        setTimeout(() => {
+          btn.textContent = 'Subscribe';
+          btn.style.background = '';
+        }, 4000);
+      } else {
+        input.style.outline = '1px solid #c0392b';
+        input.placeholder = 'Enter a valid email address';
+        input.focus();
+        setTimeout(() => {
+          input.style.outline = '';
+          input.placeholder = 'Your email address';
+        }, 2500);
+      }
+    });
+
+    input.addEventListener('keydown', e => { if (e.key === 'Enter') btn.click(); });
+  })();
+
+  /* ── 9. DYNAMIC LAYOUT MANAGER — JS-driven breakpoint changes ── */
+  (function initResponsiveLayout() {
+    const BREAKPOINTS = { mobile: 480, tablet: 768, desktop: 1024 };
+
+    function applyLayout() {
+      const w = window.innerWidth;
+      const isMobile = w <= BREAKPOINTS.mobile;
+      const isTablet = w <= BREAKPOINTS.tablet;
+
+      // Header padding
+      header.style.padding = isTablet ? '0 16px' : '0 40px';
+
+      // Categories grid
+      const catGrid = $('.categories-grid');
+      if (catGrid) {
+        if (isMobile) {
+          catGrid.style.gridTemplateColumns = '1fr';
+          catGrid.style.overflowX = 'visible';
+        } else if (isTablet) {
+          catGrid.style.gridTemplateColumns = '1fr 1fr';
+          catGrid.style.overflowX = 'visible';
+        } else {
+          catGrid.style.gridTemplateColumns = '1.4fr 1fr 1fr';
+        }
+        // Fix span on first card
+        const firstCat = catGrid.querySelector('.cat-card:first-child');
+        if (firstCat) firstCat.style.gridRow = (!isTablet) ? 'span 2' : 'span 1';
+      }
+
+      // Products grid
+      const prodGrid = $('.products-grid');
+      if (prodGrid) {
+        if (isMobile) prodGrid.style.gridTemplateColumns = '1fr 1fr';
+        else if (isTablet) prodGrid.style.gridTemplateColumns = '1fr 1fr';
+        else prodGrid.style.gridTemplateColumns = 'repeat(4, 1fr)';
+      }
+
+      // Testimonials grid
+      const testGrid = $('.testimonials-grid');
+      if (testGrid) {
+        if (isTablet) {
+          testGrid.style.gridTemplateColumns = '1fr';
+          testGrid.style.overflowX = 'visible';
+          if (isMobile) {
+            testGrid.style.display = 'flex';
+            testGrid.style.overflowX = 'hidden';
+            testGrid.style.scrollSnapType = 'x mandatory';
+            testGrid.style.transition = 'transform 0.4s ease';
+            $$('.testimonial-card', testGrid).forEach(c => {
+              c.style.minWidth = '100%';
+              c.style.scrollSnapAlign = 'start';
+            });
+          }
+        } else {
+          testGrid.style.gridTemplateColumns = 'repeat(3, 1fr)';
+          testGrid.style.display = 'grid';
+          $$('.testimonial-card', testGrid).forEach(c => { c.style.minWidth = ''; });
+        }
+      }
+
+      // Editorial
+      const editorial = $('.editorial');
+      if (editorial) {
+        editorial.style.gridTemplateColumns = isTablet ? '1fr' : '1fr 1fr';
+        editorial.style.margin = isTablet ? '0 0 60px' : '0 40px 80px';
+      }
+
+      // Footer grid
+      const footGrid = $('.footer-grid');
+      if (footGrid) {
+        if (isMobile) footGrid.style.gridTemplateColumns = '1fr';
+        else if (isTablet) footGrid.style.gridTemplateColumns = '1fr 1fr';
+        else footGrid.style.gridTemplateColumns = '1.5fr 1fr 1fr 1fr';
+      }
+
+      // Delivery banner
+      const delBanner = $('.delivery-banner');
+      if (delBanner) {
+        delBanner.style.gridTemplateColumns = isTablet ? '1fr' : '1fr auto';
+      }
+
+      // Info strip
+      const infoStrip = $('.info-strip');
+      if (infoStrip) {
+        infoStrip.style.gridTemplateColumns = isMobile ? '1fr' : 'repeat(3, 1fr)';
+        $$('.info-strip-item', infoStrip).forEach((item, i, arr) => {
+          item.style.borderRight = (isMobile || i === arr.length - 1) ? 'none' : '1px solid var(--border)';
+          item.style.borderBottom = (isMobile && i < arr.length - 1) ? '1px solid var(--border)' : '';
+        });
+      }
+
+      // Newsletter form
+      const nlForm = $('.newsletter-form');
+      if (nlForm) {
+        nlForm.style.flexDirection = isMobile ? 'column' : 'row';
+        const nlBtn = nlForm.querySelector('button');
+        if (nlBtn) nlBtn.style.padding = isMobile ? '14px' : '16px 24px';
+      }
+
+      // Section paddings
+      $$('.categories, .products-section').forEach(el => {
+        el.style.padding = isTablet ? `0 16px 60px` : `0 40px 80px`;
+      });
+      $$('.section-header').forEach(el => {
+        el.style.padding = isTablet ? '48px 20px 32px' : '80px 40px 48px';
+      });
+
+      // Hero content padding
+      const heroContent = $('.hero-content');
+      if (heroContent) {
+        heroContent.style.padding = isMobile ? '32px 20px' : isTablet ? '40px 32px' : '60px 80px';
+      }
+
+      // Hero scroll indicator
+      const heroScroll = $('.hero-scroll');
+      if (heroScroll) heroScroll.style.display = isTablet ? 'none' : 'flex';
+
+      // Footer bottom
+      const footBottom = $('.footer-bottom');
+      if (footBottom) {
+        footBottom.style.flexDirection = isMobile ? 'column' : 'row';
+        footBottom.style.gap = isMobile ? '8px' : '';
+        footBottom.style.textAlign = isMobile ? 'center' : '';
+      }
     }
-  });
+
+    // Run on load and resize (debounced)
+    applyLayout();
+    let resizeTimer;
+    window.addEventListener('resize', () => {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(applyLayout, 60);
+    });
+  })();
+
+  /* ── 10. BACK TO TOP BUTTON ── */
+  (function initBackToTop() {
+    const btn = document.createElement('button');
+    btn.id = 'back-to-top';
+    btn.setAttribute('aria-label', 'Back to top');
+    btn.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2"><path d="M18 15l-6-6-6 6"/></svg>`;
+    document.body.appendChild(btn);
+
+    window.addEventListener('scroll', () => {
+      btn.classList.toggle('visible', window.scrollY > 400);
+    }, { passive: true });
+
+    btn.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
+  })();
+
 </script>
+
+<!-- ── MOBILE NAV STYLES (injected alongside JS) ── -->
+<style>
+  /* Mobile nav overlay */
+  #mobile-nav {
+    position: fixed;
+    inset: 0;
+    z-index: 999;
+    pointer-events: none;
+  }
+  #mobile-nav.open { pointer-events: all; }
+
+  .mob-nav-backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgba(26,26,24,0.5);
+    opacity: 0;
+    transition: opacity 0.35s ease;
+    backdrop-filter: blur(3px);
+  }
+  #mobile-nav.open .mob-nav-backdrop { opacity: 1; }
+
+  .mob-nav-inner {
+    position: absolute;
+    top: 0; right: 0;
+    width: min(88vw, 360px);
+    height: 100%;
+    background: var(--warm-white);
+    transform: translateX(100%);
+    transition: transform 0.38s cubic-bezier(0.4, 0, 0.2, 1);
+    display: flex;
+    flex-direction: column;
+    z-index: 1;
+    overflow-y: auto;
+  }
+  #mobile-nav.open .mob-nav-inner { transform: translateX(0); }
+
+  .mob-nav-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 20px 24px;
+    border-bottom: 1px solid var(--border);
+  }
+  .mob-nav-header .logo { font-size: 20px; }
+
+  #mob-close {
+    background: none;
+    border: none;
+    cursor: pointer;
+    color: var(--charcoal);
+    padding: 4px;
+    display: flex;
+    align-items: center;
+  }
+
+  .mob-nav-links {
+    flex: 1;
+    padding: 24px 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .mob-link {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 14px 24px;
+    font-family: var(--font-sans);
+    font-size: 13px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--charcoal);
+    text-decoration: none;
+    font-weight: 400;
+    border-bottom: 1px solid var(--border);
+    opacity: 0;
+    transform: translateX(20px);
+    transition: opacity 0.3s ease, transform 0.3s ease, color 0.2s, background 0.2s;
+  }
+  .mob-link.animate { opacity: 1; transform: translateX(0); }
+  .mob-link:hover { color: var(--accent); background: var(--cream); }
+
+  .mob-sub-toggle {
+    font-size: 18px;
+    line-height: 1;
+    font-weight: 300;
+    color: var(--accent);
+    cursor: pointer;
+    padding: 0 4px;
+    transition: transform 0.3s;
+  }
+
+  .mob-sub {
+    display: flex;
+    flex-direction: column;
+    max-height: 0;
+    overflow: hidden;
+    transition: max-height 0.35s ease;
+    background: var(--cream);
+  }
+  .mob-sub.open { max-height: 300px; }
+  .mob-sub a {
+    padding: 10px 24px 10px 36px;
+    font-size: 12px;
+    letter-spacing: 0.08em;
+    color: var(--mid);
+    text-decoration: none;
+    border-bottom: 1px solid var(--border);
+    transition: color 0.2s;
+  }
+  .mob-sub a:hover { color: var(--accent); }
+
+  .mob-nav-footer {
+    padding: 24px;
+    border-top: 1px solid var(--border);
+  }
+  .mob-cta {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: var(--accent);
+    color: white;
+    font-size: 12px;
+    font-family: var(--font-sans);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    text-decoration: none;
+    padding: 14px 20px;
+    font-weight: 500;
+    margin-bottom: 12px;
+    transition: background 0.3s;
+  }
+  .mob-cta:hover { background: var(--accent-dark); }
+  .mob-cta svg { stroke: white; flex-shrink: 0; }
+  .mob-address {
+    font-size: 11px;
+    color: var(--light);
+    letter-spacing: 0.05em;
+    line-height: 1.6;
+  }
+
+  /* Testimonial slider dots */
+  .slider-dots {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    padding: 24px 0 0;
+  }
+  .slider-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.25);
+    border: none;
+    cursor: pointer;
+    padding: 0;
+    transition: background 0.3s, transform 0.3s;
+  }
+  .slider-dot.active {
+    background: var(--accent);
+    transform: scale(1.4);
+  }
+
+  /* Back to top button */
+  #back-to-top {
+    position: fixed;
+    bottom: 28px;
+    right: 24px;
+    z-index: 90;
+    width: 42px; height: 42px;
+    background: var(--charcoal);
+    color: white;
+    border: none;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    transform: translateY(12px);
+    transition: opacity 0.3s, transform 0.3s, background 0.3s;
+    pointer-events: none;
+  }
+  #back-to-top.visible {
+    opacity: 1;
+    transform: translateY(0);
+    pointer-events: all;
+  }
+  #back-to-top:hover { background: var(--accent); }
+  #back-to-top svg { stroke: white; }
+
+  /* Mobile: show hamburger, hide desktop nav */
+  @media (max-width: 768px) {
+    nav.nav-left, nav.nav-right a:not(.icon-btn) { display: none !important; }
+    nav.nav-right { gap: 12px; }
+    .menu-toggle { display: flex !important; }
+    .editorial-img { min-height: 280px; }
+  }
+  @media (max-width: 480px) {
+    .announcement-bar { font-size: 9.5px; letter-spacing: 0.1em; }
+    header { height: 60px; }
+    .logo { font-size: 20px; letter-spacing: 0.2em; }
+    .hero { min-height: 520px; }
+    .hero h1 { font-size: clamp(36px, 10vw, 56px); }
+    .btn-outline { margin-left: 0; margin-top: 10px; display: block; text-align: center; }
+    .hero-content .btn-primary, .hero-content .btn-outline { width: 100%; text-align: center; }
+    .rating-display { flex-direction: column; gap: 4px; }
+    .delivery-items { gap: 20px; flex-wrap: wrap; }
+    .footer-bottom span:last-child { display: none; }
+    .products-grid { gap: 12px; }
+  }
+</style>
 </body>
 </html>
